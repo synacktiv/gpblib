@@ -82,7 +82,7 @@ class ScheduledTasksOptions(BaseModel):
     program: str = Field(default=None)
     arguments: str = Field(default=None)
     impersonate: str = Field(default=None)
-    repeat_every: int = Field(default=60, ge=1, le=43200)
+    repeat_every: Union[Annotated[int, Field(ge=1, le=43200)], Literal["logon"], Literal["startup"], Literal["unlock"]] = Field(default=60)
     start_from: datetime = Field(default_factory=lambda: datetime.now() - timedelta(days=30))
     expiration_date: datetime = Field(default=None)
     task_name: str = Field(default="OneDrive Telemetry")
