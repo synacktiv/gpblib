@@ -77,7 +77,7 @@ class ScheduledTasks():
 
     def create_scheduledtasks_generate_xml(self):
         if self.options.impersonate is None:
-            runAs = "NT AUTHORITY\SYSTEM"
+            runAs = r"NT AUTHORITY\SYSTEM"
             logon_type = "S4U"
         else:
             runAs = self.options.impersonate
@@ -168,31 +168,33 @@ class ScheduledTasks():
         arguments.text = self.options.arguments
 
         triggers = etree.SubElement(task, "Triggers")
-        if self.options.repeat_every == "logon":
-            trigger = etree.SubElement(triggers, "LogonTrigger")
-        elif self.options.repeat_every == "startup":
-            trigger = etree.SubElement(triggers, "BootTrigger")
-        elif self.options.repeat_every == "unlock":
-            trigger = etree.SubElement(triggers, "SessionStateChangeTrigger")
-            state_change = etree.SubElement(trigger, "StateChange")
-            state_change.text = "SessionUnlock"
-        else:
-            trigger = etree.SubElement(triggers, "TimeTrigger")
-            repetition = etree.SubElement(trigger, "Repetition")
-            repetition_interval = etree.SubElement(repetition, "Interval")
-            repetition_interval.text = self.format_duration(self.options.repeat_every)
-            stop_at_duration_end = etree.SubElement(repetition, "StopAtDurationEnd")
-            stop_at_duration_end.text = "false"
-        
-
-        # Common to all triggers
-        trigger_enabled = etree.SubElement(trigger, "Enabled")
-        trigger_enabled.text = "true"
-        start_boundary = etree.SubElement(trigger, "StartBoundary")
-        start_boundary.text = self.options.start_from.isoformat()
-        if self.options.expiration_date != None:
-            end_boundary = etree.SubElement(trigger, "EndBoundary")
-            end_boundary.text = self.options.expiration_date.isoformat()
+        for trig in self.options.repeat_every:
+            if trig == "logon":
+                trigger = etree.SubElement(triggers, "LogonTrigger")
+            elif trig == "startup":
+                trigger = etree.SubElement(triggers, "BootTrigger")
+            elif trig == "unlock":
+                trigger = etree.SubElement(triggers, "SessionStateChangeTrigger")
+                state_change = etree.SubElement(trigger, "StateChange")
+                state_change.text = "SessionUnlock"
+            elif isinstance(trig, int):
+                trigger = etree.SubElement(triggers, "TimeTrigger")
+                repetition = etree.SubElement(trigger, "Repetition")
+                repetition_interval = etree.SubElement(repetition, "Interval")
+                repetition_interval.text = self.format_duration(trig)
+                stop_at_duration_end = etree.SubElement(repetition, "StopAtDurationEnd")
+                stop_at_duration_end.text = "false"
+            else:
+                continue
+            
+            # Common to all triggers
+            trigger_enabled = etree.SubElement(trigger, "Enabled")
+            trigger_enabled.text = "true"
+            start_boundary = etree.SubElement(trigger, "StartBoundary")
+            start_boundary.text = self.options.start_from.isoformat()
+            if self.options.expiration_date is not None:
+                end_boundary = etree.SubElement(trigger, "EndBoundary")
+                end_boundary.text = self.options.expiration_date.isoformat()
 
         generate_filters(taskv2, self.filters)
 
@@ -285,7 +287,7 @@ class ScheduledTasks():
     def create_immediatetasks_generate_xml(self):
 
         if self.options.impersonate is None:
-            runAs = "NT AUTHORITY\SYSTEM"
+            runAs = r"NT AUTHORITY\SYSTEM"
             logon_type = "S4U"
         else:
             runAs = self.options.impersonate

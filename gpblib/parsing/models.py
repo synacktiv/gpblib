@@ -2,9 +2,8 @@ import json
 import logging
 
 from datetime                               import datetime, timedelta
-from typing_extensions                      import Annotated
-from typing                                 import Annotated, Literal, Union, List
-from pydantic                               import BaseModel, Field
+from typing                                 import Annotated, Literal, Union, List, Any
+from pydantic                               import BaseModel, Field, field_validator
 from pydantic.functional_validators         import BeforeValidator
 
 from gpblib.utils.colors                    import bcolors
@@ -76,18 +75,58 @@ class ModuleConfigSection(BaseModel):
     name: Literal[*MODULES_CONFIG.keys()]
     type: Literal["user", "computer"]
 
+VALID_EVENT_TRIGGERS = {"logon", "startup", "unlock"}
+
+def parse_repeat_every(v: Any) -> List[Union[Literal["logon", "startup", "unlock"], int]]:
+    if isinstance(v, str):
+        raw_items = [item.strip() for item in v.split(",") if item.strip()]
+    elif isinstance(v, (int, list, tuple)):
+        raw_items = v if isinstance(v, (list, tuple)) else [v]
+    else:
+        raise ValueError(f"Invalid type for repeat_every: {type(v)}")
+
+    parsed_triggers = []
+    for item in raw_items:
+        if isinstance(item, int):
+            if item < 1 or item > 43200:
+                raise ValueError(f"Interval trigger must be between 1 and 43200 minutes (got {item})")
+            parsed_triggers.append(item)
+        elif isinstance(item, str):
+            item_str = item.strip().lower()
+            if item_str in VALID_EVENT_TRIGGERS:
+                parsed_triggers.append(item_str)
+            elif item_str.isdigit():
+                val = int(item_str)
+                if val < 1 or val > 43200:
+                    raise ValueError(f"Interval trigger must be between 1 and 43200 minutes (got {val})")
+                parsed_triggers.append(val)
+            else:
+                raise ValueError(f"Invalid trigger '{item}'. Must be one of 'logon', 'startup', 'unlock', or an integer interval in minutes (1-43200).")
+        else:
+            raise ValueError(f"Invalid trigger value: {item}")
+            
+    if not parsed_triggers:
+        raise ValueError("repeat_every must contain at least one valid trigger")
+
+    return parsed_triggers
+
 class ScheduledTasksOptions(BaseModel):
     action: Literal["create", "delete"] = Field(default="create")
     task_type: Literal["scheduled", "immediate"] = Field(default="scheduled")
     program: str = Field(default=None)
     arguments: str = Field(default=None)
     impersonate: str = Field(default=None)
-    repeat_every: Union[Annotated[int, Field(ge=1, le=43200)], Literal["logon"], Literal["startup"], Literal["unlock"]] = Field(default=60)
+    repeat_every: List[Union[Literal["logon", "startup", "unlock"], int]] = Field(default_factory=lambda: [60])
     start_from: datetime = Field(default_factory=lambda: datetime.now() - timedelta(days=30))
     expiration_date: datetime = Field(default=None)
     task_name: str = Field(default="OneDrive Telemetry")
     author: str = Field(default="Microsoft Corporation")
     description: str = Field(default="")
+
+    @field_validator("repeat_every", mode="before")
+    @classmethod
+    def validate_repeat_every(cls, v):
+        return parse_repeat_every(v)
 
 class FilesOptions(BaseModel):
     action: Literal["create", "replace", "delete"]
