@@ -65,6 +65,8 @@ def validate_filters(value, info):
                 filters.append(SecurityGroupFilter(**item))
             elif item["type"] == "WMI Query":
                 filters.append(WMIQueryFilter(**item))
+            elif item["type"] == "Environment Variable":
+                filters.append(EnvFilter(**item))
             else:
                 raise ValueError(f"Unsupported item filter '{item['type']}'")
         return ModuleFilters(**{'filters': filters})
@@ -174,8 +176,15 @@ class WMIQueryFilter(BaseModel):
     query: str
     namespace: str = Field(default=r"Root\\cimv2")
 
+class EnvFilter(BaseModel):
+    operator: Literal["AND", "OR"]
+    type: Literal["Environment Variable"]
+    variableName: str
+    value: str
+
+
 class ModuleFilters(BaseModel):
-    filters: List[Union[ComputerFilter, SecurityGroupFilter, WMIQueryFilter]]
+    filters: List[Union[ComputerFilter, SecurityGroupFilter, WMIQueryFilter, EnvFilter]]
 
 class GPBModule(BaseModel):
     MODULECONFIG: ModuleConfigSection

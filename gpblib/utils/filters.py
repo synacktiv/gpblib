@@ -30,6 +30,13 @@ def generate_filters(xml_root, module_filters):
                     "property": "",
                     "variableName": ""
                 })
+            elif value.type == "Environment Variable":
+                etree.SubElement(filters, "FilterVariable", attrib={
+                    "bool": value.operator,
+                    "not": "0",
+                    "variableName": value.variableName,
+                    "value": value.value,
+                })
 
 def serialize_filters(filters):
     serialized = []
